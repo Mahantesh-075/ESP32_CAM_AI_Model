@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ESP32-CAM AI Vision: Multi-Domain Foreign Object Threat Detection</title>
+  <link rel="stylesheet" href="/static/css/style.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+</head>
+<body>
+  <!-- Top Navigation Bar -->
+  <header class="app-header">
+    <div class="header-brand">
+      <div class="logo-radar"></div>
+      <div class="brand-text">
+        <h1>ESP32-CAM AI Vision System</h1>
+        <span class="subtitle">Multi-Domain Foreign Object Threat & Safety Node</span>
+      </div>
+    </div>
+    <div class="header-status">
+      <div class="status-pill status-online">
+        <span class="dot"></span>
+        <span id="modelStatusText">YOLO + Aerial Net</span>
+      </div>
+      <div class="status-pill" id="esp32Pill">
+        <span class="dot" id="esp32Dot"></span>
+        <span id="esp32StatusText">Node: 192.168.4.1</span>
+      </div>
+      <button id="testAlertBtn" class="btn btn-secondary btn-sm">🚨 Test Action & Popup</button>
+    </div>
+  </header>
+
+  <!-- Real-Time Action Status Bar -->
+  <div class="action-status-bar" id="actionBar">
+    <span class="action-indicator" id="actionDot"></span>
+    <span class="action-label">SYSTEM ACTION:</span>
+    <span class="action-text" id="actionStatusText">Multi-domain monitoring active - Waiting for camera frames</span>
+  </div>
+
+  <!-- Main Grid Layout -->
+  <main class="dashboard-grid">
+    <!-- Left Column: Video Feed & Live Canvas -->
+    <section class="viewport-card">
+      <div class="card-header">
+        <div class="card-title">
+          <span class="indicator-rec"></span>
+          <h2>Live Optical Feed</h2>
+        </div>
+        <div class="stream-stats">
+          <span class="stat-badge">FPS: <b id="fpsCount">0</b></span>
+          <span class="stat-badge">Latency: <b id="latencyCount">0 ms</b></span>
+          <span class="stat-badge">Resolution: <b id="resCount">320x240</b></span>
+        </div>
+      </div>
+
+      <!-- Video Feed Stage -->
+      <div class="feed-container" id="feedContainer">
+        <img id="streamImage" alt="ESP32-CAM Stream" style="display: none;" crossorigin="anonymous" />
+        <video id="webcamVideo" autoplay playsinline muted style="display: none;"></video>
+        <canvas id="detectionCanvas" width="640" height="480"></canvas>
+        
+        <!-- Offline / Disconnected Placeholder -->
+        <div class="feed-overlay" id="feedOverlay">
+          <div class="loader-spinner"></div>
+          <p id="overlayMessage">Connecting to ESP32-CAM (192.168.4.1)...</p>
+          <small>Connect Wi-Fi to "ESP32CAM_TEST" or select another feed source below</small>
+        </div>
+
+        <!-- Alert Perimeter Strobe -->
+        <div class="alert-border" id="alertBorder"></div>
+      </div>
+
+      <!-- Stream Controls Bar -->
+      <div class="feed-controls">
+        <div class="control-group">
+          <label for="sourceSelect">Feed Source:</label>
+          <select id="sourceSelect" class="form-select">
+            <option value="esp32" selected>ESP32-CAM ("ESP32CAM_TEST")</option>
+            <option value="webcam">Local Computer Webcam</option>
+            <option value="simulation">Simulated Video Feed</option>
+          </select>
+        </div>
+        <div class="control-group esp32-ip-group" id="ipControlGroup">
+          <label for="esp32IpInput">ESP32 IP:</label>
+          <div class="input-with-btn">
+            <input type="text" id="esp32IpInput" class="form-input" value="192.168.4.1" placeholder="192.168.4.1" />
+            <button id="connectIpBtn" class="btn btn-primary btn-sm">Connect</button>
+          </div>
+        </div>
+        <div class="control-group">
+          <button id="toggleStreamBtn" class="btn btn-secondary btn-sm">Pause Feed</button>
+          <button id="flashActionBtn" class="btn btn-secondary btn-sm">⚡ Flash LED Action</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Right Column: Multi-Domain Presets & Threat Matrix -->
+    <aside class="sidebar-cards">
+      <!-- ESP32 Integrated Vehicle & Radar Status Card -->
+      <div class="settings-card vehicle-card">
+        <div class="card-header">
+          <h3>ESP32 Vehicle & Radar</h3>
+          <span class="badge" id="vehicleConnBadge">Connecting...</span>
+        </div>
+        <div class="vehicle-banner" id="vehicleSituationBanner">
+          Situation: No obstacles
+        </div>
+        <div class="metrics-grid" style="margin: 0 16px 10px 16px;">
+          <div class="metric-box">
+            <span class="metric-title">Main Radar</span>
+            <span class="metric-value" id="vRadarVal">-- cm</span>
+          </div>
+          <div class="metric-box">
+            <span class="metric-title">Path Sonar</span>
+            <span class="metric-value" id="vPathVal">-- cm</span>
+          </div>
+          <div class="metric-box">
+            <span class="metric-title">Motion</span>
+            <span class="metric-value" id="vMotionVal" style="font-size:0.9rem">STOP</span>
+          </div>
+          <div class="metric-box">
+            <span class="metric-title">Laser Pointer</span>
+            <span class="metric-value" id="vLaserVal" style="font-size:0.9rem">OFF</span>
+          </div>
+        </div>
+        <div class="vehicle-ctrl-row">
+          <span style="font-size:12px;color:#94a3b8">Vehicle IP:</span>
+          <input type="text" id="vehicleIpInput" value="192.168.4.1" class="form-input" style="width:115px;padding:4px 8px;font-size:12px;" />
+          <button id="setVehicleIpBtn" class="btn btn-primary btn-sm">Set IP</button>
+          <button id="vSendKnownBtn" class="btn btn-secondary btn-sm" title="Tell vehicle: Known object">Known</button>
+          <button id="vSendForeignBtn" class="btn btn-danger btn-sm" title="Tell vehicle: Foreign threat (Laser ON)">Foreign</button>
+        </div>
+      </div>
+
+      <!-- Domain / Field Preset Selector -->
+      <div class="settings-card">
+        <div class="card-header">
+          <h3>Deployment Field / Domain</h3>
+          <span class="badge badge-accent">Operational Mode</span>
+        </div>
+        <div class="domain-btn-group">
+          <button class="domain-btn active" data-domain="perimeter">
+            <span class="domain-icon">✈️</span>
+            <span class="domain-info">
+              <b>Airspace & Perimeter</b>
+              <small>Drone, Aeroplane, Helicopter, Weapons</small>
+            </span>
+          </button>
+          <button class="domain-btn" data-domain="warehouse">
+            <span class="domain-icon">🏭</span>
+            <span class="domain-info">
+              <b>Warehouse & Logistics</b>
+              <small>Cutters, Spills, Unknown Bags, Workers, Forklifts</small>
+            </span>
+          </button>
+          <button class="domain-btn" data-domain="medical">
+            <span class="domain-icon">🏥</span>
+            <span class="domain-info">
+              <b>Medical & Healthcare</b>
+              <small>Sharps, Scissors, Chemicals, Staff, Beds</small>
+            </span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Card: Object Threat Matrix (Harmful vs Harmless) -->
+      <div class="settings-card">
+        <div class="card-header">
+          <h3>Object Classification Matrix</h3>
+          <span class="badge" id="domainBadge">Perimeter Mode</span>
+        </div>
+        
+        <!-- Harmful / Foreign Section -->
+        <div class="matrix-section">
+          <div class="matrix-title threat-title">
+            <span>🚨 Foreign / Harmful Threats (Triggers Popup & Alarm)</span>
+          </div>
+          <div class="class-tags-grid" id="harmfulTagsContainer">
+            <!-- Populated via JS -->
+          </div>
+        </div>
+
+        <!-- Harmless / Known Section -->
+        <div class="matrix-section">
+          <div class="matrix-title safe-title">
+            <span>🛡️ Known / Harmless Objects (Authorized - Safe)</span>
+          </div>
+          <div class="class-tags-grid" id="harmlessTagsContainer">
+            <!-- Populated via JS -->
+          </div>
+        </div>
+
+        <div class="slider-row">
+          <div class="slider-label">
+            <span>Detection Confidence:</span>
+            <b id="confValDisplay">35%</b>
+          </div>
+          <input type="range" id="confSlider" min="15" max="95" value="35" class="range-slider" />
+        </div>
+
+        <div class="toggle-row">
+          <label class="switch-container">
+            <input type="checkbox" id="audioToggle" checked />
+            <span class="switch-slider"></span>
+          </label>
+          <span class="switch-label">Audio Siren Alarm Action</span>
+        </div>
+      </div>
+
+      <!-- Card: Live Detection Counters -->
+      <div class="metrics-grid">
+        <div class="metric-box">
+          <span class="metric-title">Foreign Threats</span>
+          <span class="metric-value threat-val" id="foreignCount">0</span>
+        </div>
+        <div class="metric-box">
+          <span class="metric-title">Known Objects</span>
+          <span class="metric-value safe-val" id="safeCount">0</span>
+        </div>
+        <div class="metric-box">
+          <span class="metric-title">Actions Fired</span>
+          <span class="metric-value" id="incidentCount">0</span>
+        </div>
+      </div>
+
+      <!-- Card: Incident History Log -->
+      <div class="history-card">
+        <div class="card-header">
+          <h3>Incident & Action History Log</h3>
+          <button id="clearLogBtn" class="btn btn-link btn-xs">Clear</button>
+        </div>
+        <div class="history-list" id="historyList">
+          <div class="history-empty">No incidents recorded yet.</div>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <!-- ========================================================================= -->
+  <!-- MODAL POPUP: FOREIGN OBJECT DETECTED -->
+  <!-- ========================================================================= -->
+  <div class="modal-overlay" id="alertModal" aria-hidden="true">
+    <div class="modal-dialog alert-modal-content">
+      <div class="modal-header">
+        <div class="alert-icon-pulse">⚠️</div>
+        <div class="modal-title-wrap">
+          <h2 class="modal-title">FOREIGN OBJECT DETECTED!</h2>
+          <span class="modal-subtitle">AI Action: Threat Response Triggered</span>
+        </div>
+      </div>
+
+      <div class="modal-body">
+        <div class="alert-details-card">
+          <div class="alert-row">
+            <span class="label">Identified Threat:</span>
+            <span class="value object-highlight" id="modalObjectClass">DRONE</span>
+          </div>
+          <div class="alert-row">
+            <span class="label">Detection Confidence:</span>
+            <div class="confidence-bar-wrap">
+              <div class="confidence-bar-fill" id="modalConfidenceBar" style="width: 85%;"></div>
+              <span class="confidence-num" id="modalConfidenceText">85.4%</span>
+            </div>
+          </div>
+          <div class="alert-row">
+            <span class="label">Timestamp:</span>
+            <span class="value" id="modalTimestamp">2026-11-10 17:30:00</span>
+          </div>
+          <div class="alert-row">
+            <span class="label">Action Executed:</span>
+            <span class="value text-warning" id="modalActionText">Alert popup triggered, alarm siren sounded, snapshot saved</span>
+          </div>
+        </div>
+
+        <div class="modal-snapshot-wrap" id="modalSnapshotContainer">
+          <p class="snapshot-label">Incident Capture Snapshot:</p>
+          <img id="modalSnapshotImg" src="" alt="Incident Snapshot" />
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button id="snoozeAlertBtn" class="btn btn-secondary">Snooze (10s)</button>
+        <button id="dismissAlertBtn" class="btn btn-danger">Acknowledge & Dismiss</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/static/js/app.js"></script>
+</body>
+</html>

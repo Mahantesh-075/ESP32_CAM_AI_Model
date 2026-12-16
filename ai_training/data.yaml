@@ -1,0 +1,28 @@
+# ==============================================================================
+# YOLOv8 / YOLOv11 Dataset Configuration for ESP32-CAM OV3660 Vision Node
+# Target: Foreign Object & Lightweight Perimeter Detection
+# ==============================================================================
+
+path: ./dataset  # Dataset root directory (relative to script or absolute path)
+train: images/train
+val: images/val
+test: images/test
+
+# Number of classes
+nc: 8
+
+# Class Names Map
+names:
+  0: person
+  1: hand
+  2: drone
+  3: airplane
+  4: bottle
+  5: cup
+  6: chair
+  7: bag
+
+# Foreign Object Rule Configuration:
+# By default in the detector web app, classes [drone, bag, bottle, cup, airplane] 
+# or unknown objects can be designated as foreign objects depending on deployment context.
+
